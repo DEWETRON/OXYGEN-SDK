@@ -1,9 +1,5 @@
 // Copyright DEWETRON GmbH 2019
 
-#ifdef _WIN32
-#define  _SILENCE_ALL_CXX17_DEPRECATION_WARNINGS
-#endif
-
 #include "odkapi_config_item_keys.h"
 #include "odkfw_custom_request_handler.h"
 #include "odkfw_properties.h"
@@ -14,7 +10,6 @@
 #include "qml.rcc.h"
 #include "sdk_csv_utils.h"
 
-#include <codecvt>
 #include <filesystem>
 #include <fstream>
 #include <functional>
@@ -41,6 +36,8 @@ R"XML(<?xml version="1.0"?>
 <TS version="2.1" language="en" sourcelanguage="en">
     <context><name>ConfigKeys</name>
         <message><source>ODK_REPLAY_SYNC_SCALAR/InputFile</source><translation>Input File</translation></message>
+        <message><source>ODK_REPLAY_SYNC_SCALAR/SelectInputFile</source><translation>Select Input File</translation></message>
+        <message><source>ODK_REPLAY_SYNC_SCALAR/ColumnIndex</source><translation>Column Index</translation></message>
     </context>
 
     <!-- Translations for custom UI item -->
@@ -55,15 +52,29 @@ R"XML(<?xml version="1.0"?>
 
 // Custom key (prefixed by plugin name) to store path to the input file
 static const char* KEY_INPUT_FILE = "ODK_REPLAY_SYNC_SCALAR/InputFile";
+static const char* KEY_COLUMN_INDEX = "ODK_REPLAY_SYNC_SCALAR/ColumnIndex";
+// Title of the file picker dialog
+static const char* SELECT_INPUT_FILE = "ODK_REPLAY_SYNC_SCALAR/SelectInputFile";
 
 using namespace odk::framework;
 
 namespace
 {
-    std::wstring toWString(const std::string& utf8s)
+    // File names are passed as UTF-8 strings; convert them to a path to open the file on all platforms
+    std::filesystem::path pathFromUtf8(const std::string& utf8)
     {
-        std::wstring_convert<std::codecvt_utf8<wchar_t>, wchar_t> wstring_converter;
-        return wstring_converter.from_bytes(utf8s);
+#if defined(__cpp_char8_t)
+        return std::filesystem::path(std::u8string(utf8.begin(), utf8.end()));
+#else
+        return std::filesystem::u8path(utf8);
+#endif
+    }
+
+    // Parses the CSV file; returns true if it could be read and contains at least one row
+    bool loadCsv(const std::filesystem::path& file, CSVNumberReader& csv)
+    {
+        std::ifstream input_stream(file);
+        return input_stream && csv.parse(input_stream) && !csv.m_values.empty();
     }
 }
 
@@ -72,7 +83,8 @@ class ReplayChannel : public SoftwareChannelInstance
 public:
 
     ReplayChannel()
-        : m_input_file(new EditableStringProperty(""))
+        : m_input_file(new EditableFilePathProperty(EditableFilePathProperty::FileType::INPUT_FILE, "", SELECT_INPUT_FILE, "", { "Supported Files (*.csv)" }))
+        , m_column_index(new EditableUnsignedProperty(0))
         , m_next_tick(std::numeric_limits<uint64_t>::max())
     {
     }
@@ -87,6 +99,7 @@ public:
         telegram.m_description = "Adds a synchronous channel that delivers samples read from a CSV file.";
         telegram.m_ui_item_add = "AddChannel";
         telegram.m_analysis_capable = false;
+        telegram.m_short_name = "SFR";
         return telegram;
     }
 
@@ -97,7 +110,7 @@ public:
         auto csv_file = props.getString("ODK_REPLAY_SYNC_SCALAR/CSVFile");
         if (!csv_file.empty())
         {
-            m_input_file->setValue(csv_file);
+            m_input_file->setFilename(csv_file);
             update();
         }
 
@@ -121,21 +134,22 @@ public:
     {
         // channel is only valid if we can properly parse the specified csv file
         // in production code the parsing should not be done on every config change, but only if the filename was updated
-        CSVNumberReader csv;
-        const auto filename =
-            std::filesystem::path(toWString(m_input_file->getValue()));
-        std::ifstream input_stream(filename.native());
-
         m_next_tick = std::numeric_limits<uint64_t>::max();
         m_values.clear();
 
         double range_min = std::numeric_limits<double>::max();
         double range_max = std::numeric_limits<double>::lowest();
 
-        if (input_stream && csv.parse(input_stream) && !csv.m_values.empty())
+        CSVNumberReader csv;
+        if (loadCsv(m_input_file->getFilePath(), csv))
         {
             m_values.reserve(csv.m_values.size());
-            size_t column_index = 0;
+            size_t column_index = m_column_index->getValue();
+            const auto num_columns = csv.m_values[0].size();
+            if (num_columns > 0)
+            {
+                m_column_index->setMinMaxConstraint(0, static_cast<unsigned int>(num_columns - 1));
+            }
             for (const auto& row_values : csv.m_values)
             {
                 if (row_values.size() > column_index)
@@ -153,7 +167,7 @@ public:
 
         bool is_valid = range_min <= range_max;
 
-        getRootChannel()->setRange({range_min, range_max, "", ""});
+        getRootChannel()->setRange(range_min, range_max, "");
         getRootChannel()->setValid(is_valid);
         getRootChannel()->getRangeProperty()->setLive(is_valid);
         getRootChannel()->setSimpleTimebase(m_sample_rate->getValue().m_val);
@@ -180,7 +194,8 @@ public:
                 1)
             .setSimpleTimebase(m_sample_rate->getValue().m_val)
             .setDeletable(true)
-            .addProperty(KEY_INPUT_FILE, m_input_file);
+            .addProperty(KEY_INPUT_FILE, m_input_file)
+            .addProperty(KEY_COLUMN_INDEX, m_column_index);
     }
 
     bool configure(
@@ -202,6 +217,12 @@ public:
     {
         ODK_UNUSED(context);
 
+        if (m_values.empty())
+        {
+            // no valid input file loaded
+            return;
+        }
+
         std::uint32_t channel_id = getRootChannel()->getLocalId();
         auto ts = getMasterTimestamp(host);
 
@@ -219,8 +240,9 @@ public:
     }
 
 private:
-    std::shared_ptr<EditableStringProperty> m_input_file;
+    std::shared_ptr<EditableFilePathProperty> m_input_file;
     std::shared_ptr<EditableScalarProperty> m_sample_rate;
+    std::shared_ptr<EditableUnsignedProperty> m_column_index;
     std::vector<double> m_values;
 
     std::uint64_t m_next_tick; // timestamp of the next sample that will be generated in doProcess()
@@ -246,12 +268,8 @@ public:
 
     std::uint64_t checkCSVFile(const odk::PropertyList& params, odk::PropertyList& returns)
     {
-        const auto filename =
-            std::filesystem::path(toWString(params.getString("filename")));
-
         CSVNumberReader csv;
-        std::ifstream input_stream(filename.native());
-        const bool valid = input_stream && csv.parse(input_stream) && !csv.m_values.empty();
+        const bool valid = loadCsv(pathFromUtf8(params.getString("filename")), csv);
 
         returns.setBool("valid", valid);
         return odk::error_codes::OK;

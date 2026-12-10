@@ -93,10 +93,15 @@ Item
     {
         id: fileDialog
         selectExisting: true
-        nameFilters: [qsTranslate("ARINC_PLUGIN/AddChannel", "CSV File") + " (*.csv)"]
-        title: qsTranslate("ARINC_PLUGIN/AddChannel", "Open CSV file")
+        nameFilters: [qsTranslate("ODK_REPLAY_SYNC_SCALAR/AddChannel", "CSV File") + " (*.csv)"]
+        title: qsTranslate("ODK_REPLAY_SYNC_SCALAR/AddChannel", "Open CSV file")
         onAccepted: {
-            var path = fileUrl.toString().substr(8);
+            // file:///C:/x -> C:/x (Windows), file:///home/x -> /home/x (Linux)
+            var path = decodeURIComponent(fileUrl.toString().replace(/^file:\/\//, ""));
+            if (/^\/[A-Za-z]:/.test(path))
+            {
+                path = path.substr(1);
+            }
             root.filename = path;
             root.csv_valid = false;
 
