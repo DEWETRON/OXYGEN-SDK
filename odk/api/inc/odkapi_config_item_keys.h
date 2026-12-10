@@ -36,6 +36,15 @@
 /// Value: Enum (AUTO, NO)
 #define ODK_CI_KEY_CHANNEL_STORED "Neon/Stored"
 
+/// Color of the channel in #rrggbb format
+/// Value: String
+#define ODK_CI_KEY_CHANNEL_COLOR "Neon/Color"
+
+/// Default line width of the channel in instruments that draw lines, in px (1 to 20).
+/// A width the user has not changed follows a new default.
+/// Value: floating point number (e.g. odk::Property(ODK_CI_KEY_CHANNEL_LINE_WIDTH, 3.0))
+#define ODK_CI_KEY_CHANNEL_LINE_WIDTH "Neon/LineWidth"
+
 /// Indicates the measurement mode of the channel
 /// Value: String
 #define ODK_CI_KEY_CHANNEL_MODE "Mode"
@@ -69,9 +78,5 @@
 /// Used - flag of the channel
 /// Value: bool
 #define ODK_CI_KEY_USED "Used"
-
-/// Color of the channel in #rrggbb format
-/// Value: String
-#define ODK_CI_KEY_CHANNEL_COLOR "Neon/Color"
 
 #endif //_ODKAPI_CONFIG_ITEM_KEYS_H_

@@ -50,8 +50,8 @@ namespace odk
     {
     }
 
-    Property::Property(std::string name) noexcept
-        : m_name(std::move(name))
+    Property::Property(std::string_view name)
+        : m_name(name)
         , m_type(UNKNOWN)
     {
     }
@@ -70,11 +70,11 @@ namespace odk
     {
     }
 
-    Property::Property(std::string name, std::string value, std::string enum_type) noexcept
+    Property::Property(std::string name, std::string_view value, std::string_view enum_type)
         : m_name(std::move(name))
         , m_type(ENUM)
-        , m_enum_type(std::move(enum_type))
-        , m_string_value(std::move(value))
+        , m_enum_type(enum_type)
+        , m_string_value(value)
     {
     }
 
@@ -153,19 +153,9 @@ namespace odk
         return m_type != UNKNOWN;
     }
 
-    void Property::setName(std::string name) noexcept
+    void Property::setName(std::string_view name)
     {
-        m_name = std::move(name);
-    }
-
-    const std::string& Property::getName() const
-    {
-        return m_name;
-    }
-
-    Property::Type Property::getType() const
-    {
-        return m_type;
+        m_name = name;
     }
 
     Property::StringFormat Property::getStringFormat() const
@@ -1490,10 +1480,9 @@ namespace odk
     ChannelIDList Property::parseChannelIdListNode(const pugi::xml_node& type_node)
     {
         ChannelIDList list;
-        auto list_nodes = type_node.children("ChannelIDList");
-        if (list_nodes.begin() != list_nodes.end())
+        const auto list_node = type_node.child("ChannelIDList");
+        if (list_node)
         {
-            auto& list_node = *list_nodes.begin();
             for (auto node : list_node.children("ChannelID"))
             {
                 ChannelID id = node.text().as_ullong();

@@ -198,7 +198,7 @@ namespace odk
         static Type getPropertyTypeFromValue(double) { return FLOATING_POINT_NUMBER; }
 
         Property() noexcept;
-        Property(std::string name) noexcept;
+        Property(std::string_view name);
 
         Property(std::string name, std::string string_value) noexcept;
         Property(std::string name, const char* string_value);
@@ -207,7 +207,7 @@ namespace odk
         Property(std::string name, std::int64_t value);
         Property(std::string name, unsigned int value);
         Property(std::string name, double value);
-        Property(std::string name, std::string value, std::string enum_type) noexcept;
+        Property(std::string name, std::string_view value, std::string_view enum_type);
         Property(const std::string& name, Type type, const std::string& value);
 
         template <class T>
@@ -239,16 +239,16 @@ namespace odk
         /**
          * Sets the name of this property as string
          */
-        void setName(std::string name) noexcept;
+        void setName(std::string_view name);
         /**
          * Returns the name of this property as string
          */
-        ODK_NODISCARD const std::string& getName() const;
+        ODK_NODISCARD const std::string& getName() const { return m_name; }
 
         /**
          * Returns the type of this property
          */
-        ODK_NODISCARD Type getType() const;
+        ODK_NODISCARD Type getType() const { return m_type; }
 
         ODK_NODISCARD StringFormat getStringFormat() const;
 

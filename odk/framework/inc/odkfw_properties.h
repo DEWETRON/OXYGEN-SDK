@@ -3,6 +3,7 @@
 
 #include "odkfw_interfaces.h"
 
+#include <filesystem>
 #include <regex>
 #include <limits>
 #include <string_view>
@@ -32,7 +33,7 @@ namespace framework
         }
 
         // indicates if the items should be shown automatically in oxygen (channel list etc.)
-        void setVisiblity(const std::string& v)
+        void setVisiblity(std::string_view v)
         {
             m_visibility = v;
             notifyChanged();
@@ -43,7 +44,7 @@ namespace framework
             return m_visibility;
         }
 
-        void setItemHint(const std::string& hint)
+        void setItemHint(std::string_view hint)
         {
             m_item_hint = hint;
             notifyChanged();
@@ -63,9 +64,19 @@ namespace framework
             }
         }
 
+        /**
+         * Starts updating the internal state and suppresses notify changed calls until endUpdate()
+         */
+        void beginUpdate();
+        /**
+         * emits notifyChanged() if anything notify-worthy has happend since the last beginUpdate() call
+         */
+        void endUpdate();
+
     protected:
         PropertyBase() noexcept
             : m_live(true)
+            , m_notify_state(0)
             , m_change_listener(nullptr)
         {
         }
@@ -80,6 +91,7 @@ namespace framework
 
     private:
         bool m_live;
+        uint8_t m_notify_state;
         std::string m_visibility;
         std::string m_item_hint;
         IfChannelPropertyChangeListener* m_change_listener;
@@ -96,7 +108,10 @@ namespace framework
 
         bool update(const odk::Property& value) override;
 
-        ODK_NODISCARD odk::Property getProperty() const;
+        inline const odk::Property& getProperty() const
+        {
+            return m_value;
+        }
 
     protected:
         void doAddToTelegram(odk::UpdateConfigTelegram::ChannelConfig& telegram, const std::string& property_name) const override;
@@ -206,6 +221,23 @@ namespace framework
         void clearOptions();
 
         /**
+         * Replaces all options with the given values and notifies the host if they changed
+         *  Unlike clearOptions()/addOptions(), this also sends a changed list when the value itself
+         *  stays the same (e.g. when the list is rebuilt in update()).
+         */
+        void setOptions(const double* values, std::size_t num);
+
+#ifdef __cpp_lib_span
+        /**
+         * same as setOptions(values.data(), values.size())
+         */
+        void setOptions(std::span<const double> values)
+        {
+            setOptions(values.data(), values.size());
+        }
+#endif
+
+        /**
          * Adds a string alias (e.g. "Auto") for the given value
          *  The host can select the alias instead of entering a number; whenever the property holds
          *  exactly this value, it is reported to the host as the alias text instead of the scalar.
@@ -243,6 +275,11 @@ namespace framework
         ODK_NODISCARD FileType getFileType() const;
         void setFiletype(const FileType ft);
         ODK_NODISCARD std::string getFilename() const;
+        /**
+         * The file name (stored as UTF-8) as a filesystem path, usable to open the file directly,
+         * e.g. with std::ifstream, on all platforms and for all (Unicode) file names
+         */
+        ODK_NODISCARD std::filesystem::path getFilePath() const;
         void setTitle(const std::string& fl);
         ODK_NODISCARD std::string getTitle() const;
         void setFilename(const std::string& fl);
@@ -462,6 +499,31 @@ namespace framework
 
     private:
         odk::StringList m_value;
+    };
+
+    /**
+     * List of (x, y) points
+     */
+    class PointListProperty : public PropertyBase
+    {
+    public:
+        PointListProperty() = default;
+        explicit PointListProperty(const RawPropertyHolder& value);
+        explicit PointListProperty(odk::PointList value);
+
+        ODK_NODISCARD const odk::PointList& getValue() const noexcept;
+        void setValue(const odk::PointList& value);
+
+        /**
+         * accepts point lists only, other value types are rejected and keep the current list
+         */
+        bool update(const odk::Property& value) override;
+
+    protected:
+        void doAddToTelegram(odk::UpdateConfigTelegram::ChannelConfig& telegram, const std::string& property_name) const override;
+
+    private:
+        odk::PointList m_value;
     };
 
 /*    class SelectableProperty : public PropertyBase

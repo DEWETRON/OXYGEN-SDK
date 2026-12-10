@@ -13,7 +13,7 @@ namespace odk
 
     PropertyList::PropertyList(std::initializer_list<Property> props)
     {
-        for (auto p : props)
+        for (const auto& p : props)
         {
             setProperty(p);
         }
@@ -21,7 +21,7 @@ namespace odk
 
     PropertyList::PropertyList(const std::vector<Property>& props)
     {
-        for (auto p : props)
+        for (const auto& p : props)
         {
             setProperty(p);
         }
@@ -37,24 +37,24 @@ namespace odk
         return getNode(idx);
     }
 
-    Property PropertyList::getPropertyByName(const std::string& name) const
+    Property PropertyList::getPropertyByName(std::string_view name) const
     {
         const auto match =
                 std::find_if(
                     cbegin(), cend(),
-                    [&name] (const odk::Property& property)
+                    [name] (const odk::Property& property)
                     {
                         return property.getName() == name;
                     });
         return match != cend() ? *match : Property { };
     }
 
-    bool PropertyList::containsProperty(const std::string& name) const
+    bool PropertyList::containsProperty(std::string_view name) const
     {
         const auto match =
                 std::find_if(
                     cbegin(), cend(),
-                    [&name] (const odk::Property& property)
+                    [name] (const odk::Property& property)
                     {
                         return property.getName() == name;
                     });
@@ -86,13 +86,13 @@ namespace odk
         return NodeList<Property>::operator==(other);
     }
 
-    void PropertyList::setBool(const std::string& name, bool value)
+    void PropertyList::setBool(std::string_view name, bool value)
     {
         Property prop(name);
         prop.setValue(value);
         setProperty(prop);
     }
-    bool PropertyList::getBool(const std::string& name) const
+    bool PropertyList::getBool(std::string_view name) const
     {
         auto prop = getPropertyByName(name);
         if (prop.getType() == odk::Property::BOOLEAN)
@@ -111,20 +111,20 @@ namespace odk
         return std::numeric_limits<double>::signaling_NaN();
     }
 
-    void PropertyList::setSigned(const std::string& name, std::int32_t value)
+    void PropertyList::setSigned(std::string_view name, std::int32_t value)
     {
         Property prop(name);
         prop.setValue(value);
         setProperty(prop);
     }
 
-    void PropertyList::setSigned(const std::string& name, std::int64_t value)
+    void PropertyList::setSigned(std::string_view name, std::int64_t value)
     {
         Property prop(name);
         prop.setValue(value);
         setProperty(prop);
     }
-    std::int64_t PropertyList::getSigned(const std::string& name) const
+    std::int64_t PropertyList::getSigned(std::string_view name) const
     {
         auto prop = getPropertyByName(name);
         if (prop.getType() == odk::Property::INTEGER || prop.getType() == odk::Property::INTEGER64)
@@ -143,13 +143,13 @@ namespace odk
         return 0;
     }
 
-    void PropertyList::setUnsigned(const std::string& name, std::uint64_t value)
+    void PropertyList::setUnsigned(std::string_view name, std::uint64_t value)
     {
         Property prop(name);
         prop.setValue(value);
         setProperty(prop);
     }
-    std::uint64_t PropertyList::getUnsigned(const std::string& name) const
+    std::uint64_t PropertyList::getUnsigned(std::string_view name) const
     {
         auto prop = getPropertyByName(name);
         if (prop.getType() == odk::Property::UNSIGNED_INTEGER || prop.getType() == odk::Property::UNSIGNED_INTEGER64)
@@ -168,13 +168,13 @@ namespace odk
         return 0;
     }
 
-    void PropertyList::setDouble(const std::string& name, double value)
+    void PropertyList::setDouble(std::string_view name, double value)
     {
         Property prop(name);
         prop.setValue(value);
         setProperty(prop);
     }
-    double PropertyList::getDouble(const std::string& name) const
+    double PropertyList::getDouble(std::string_view name) const
     {
         auto prop = getPropertyByName(name);
         if (prop.getType() == odk::Property::FLOATING_POINT_NUMBER)
@@ -193,13 +193,13 @@ namespace odk
         return std::numeric_limits<double>::signaling_NaN();
     }
 
-    void PropertyList::setString(const std::string& name, const std::string& value)
+    void PropertyList::setString(std::string_view name, std::string_view value)
     {
         Property prop(name);
         prop.setValue(value);
         setProperty(prop);
     }
-    std::string PropertyList::getString(const std::string& name) const
+    std::string PropertyList::getString(std::string_view name) const
     {
         auto prop = getPropertyByName(name);
         if (prop.getType() == odk::Property::STRING)
@@ -218,13 +218,13 @@ namespace odk
         return {};
     }
 
-    void PropertyList::setXmlString(const std::string& name, const std::string& value)
+    void PropertyList::setXmlString(std::string_view name, std::string_view value)
     {
         Property prop(name);
         prop.setValue(value, Property::StringFormat::STRING_XML);
         setProperty(prop);
     }
-    std::string PropertyList::getXmlString(const std::string& name) const
+    std::string PropertyList::getXmlString(std::string_view name) const
     {
         auto prop = getPropertyByName(name);
         if (prop.getType() == odk::Property::STRING)
@@ -243,13 +243,13 @@ namespace odk
         return {};
     }
 
-    void PropertyList::setScalar(const std::string& name, double value, const std::string& unit)
+    void PropertyList::setScalar(std::string_view name, double value, std::string_view unit)
     {
         Property prop(name);
         prop.setValue(Scalar(value, unit));
         setProperty(prop);
     }
-    odk::Scalar PropertyList::getScalar(const std::string& name) const
+    odk::Scalar PropertyList::getScalar(std::string_view name) const
     {
         auto prop = getPropertyByName(name);
         if (prop.getType() == odk::Property::SCALAR)
@@ -268,13 +268,13 @@ namespace odk
         return {};
     }
 
-    void PropertyList::setChannelId(const std::string& name, ChannelID id)
+    void PropertyList::setChannelId(std::string_view name, ChannelID id)
     {
         Property prop(name);
         prop.setChannelIDValue(id);
         setProperty(prop);
     }
-    ChannelID PropertyList::getChannelId(const std::string& name) const
+    ChannelID PropertyList::getChannelId(std::string_view name) const
     {
         auto prop = getPropertyByName(name);
         if (prop.getType() == odk::Property::CHANNEL_ID)
@@ -293,13 +293,13 @@ namespace odk
         return {};
     }
 
-    void PropertyList::setPropertyList(const std::string& name, const PropertyList& props)
+    void PropertyList::setPropertyList(std::string_view name, const PropertyList& props)
     {
         Property prop(name);
         prop.setValue(props);
         setProperty(prop);
     }
-    PropertyList PropertyList::getPropertyList(const std::string& name) const
+    PropertyList PropertyList::getPropertyList(std::string_view name) const
     {
         auto prop = getPropertyByName(name);
         if (prop.getType() == odk::Property::PROPERTY_LIST)

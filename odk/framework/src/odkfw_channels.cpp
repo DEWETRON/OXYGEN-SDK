@@ -788,10 +788,10 @@ namespace framework
     std::uint64_t PluginChannels::processConfigItemsChanged(const IfTaskWorker::ConfigItemChanges& changes)
     {
         std::set<PluginTaskPtr> affected_tasks;
-        for (auto [id, task] : m_tasks)
+        for (const auto& [_, task] : m_tasks)
         {
-            if ((task->m_worker->onConfigItemsChanged(changes) &
-                static_cast<std::uint64_t>(IfTaskWorker::ConfigItemChangeResult::RESET_TASK)) > 0)
+            const auto action = task->m_worker->onConfigItemsChanged(changes);
+            if ((action & static_cast<std::uint64_t>(IfTaskWorker::ConfigItemChangeResult::RESET_TASK)) != 0)
             {
                 affected_tasks.insert(task);
             }

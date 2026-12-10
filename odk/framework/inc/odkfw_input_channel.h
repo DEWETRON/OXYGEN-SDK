@@ -72,6 +72,11 @@ namespace framework
 
         std::string getDefaultName() const;
 
+        /**
+         * Color of the channel in #rrggbb format, empty if not available
+         */
+        std::string getColor() const;
+
         Property getConfigProperty(const std::string& key) const;
         void setConfigProperty(const std::string& key, const Property& property);
 
