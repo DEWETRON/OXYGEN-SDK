@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file
 
+## [8.4.0] - pending
+### Added
+- Framework: Propery improvements like PointListProperty and EditableFilePathProperty::getFilePath
+- Framework: channel color getter
+
 ## [8.3.0] - 2026-11-27
 ### Added
 - Framework: Support for channel topology

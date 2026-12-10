@@ -1,6 +1,8 @@
 // Copyright DEWETRON GmbH 2019
 #include "odkfw_input_channel.h"
 
+#include "odkapi_config_item_keys.h"
+
 namespace odk
 {
 namespace framework
@@ -128,7 +130,7 @@ namespace framework
         if (m_input_channel_data.dataformat.m_sample_occurrence ==
             odk::ChannelDataformat::SampleOccurrence::SYNC)
         {
-            if (const auto sr = getInputChannelParam<odk::IfScalarValue>("SampleRate"))
+            if (const auto sr = getInputChannelParam<odk::IfScalarValue>(ODK_CI_KEY_SAMPLE_RATE))
             {
                 return odk::Scalar(sr->getValue(), sr->getUnit());
             }
@@ -138,7 +140,7 @@ namespace framework
 
     std::string InputChannel::getUnit() const
     {
-        if (const auto unit = getInputChannelParam<odk::IfStringValue>("Unit"))
+        if (const auto unit = getInputChannelParam<odk::IfStringValue>(ODK_CI_KEY_CHANNEL_UNIT))
         {
             return unit->getValue();
         }
@@ -258,6 +260,15 @@ namespace framework
         return {};
     }
 
+    std::string InputChannel::getColor() const
+    {
+        if (const auto color = getInputChannelConfigParam<odk::IfStringValue>(ODK_CI_KEY_CHANNEL_COLOR))
+        {
+            return color->getValue();
+        }
+        return {};
+    }
+
     std::string InputChannel::extractDataFormat(const odk::IfXMLValue& xml_value) const
     {
         pugi::xml_document doc;
@@ -266,9 +277,9 @@ namespace framework
         if (status.status == pugi::status_ok)
         {
             auto data_format = doc.document_element();
-            std::string xpath = "ChannelDataFormat/Channel/DataFormat";
+            const char* xpath = "ChannelDataFormat/Channel/DataFormat";
 
-            auto data_format_node = doc.select_node(xpath.c_str());
+            auto data_format_node = doc.select_node(xpath);
             if (data_format_node)
             {
                 const auto data_format_xml_str(xpugi::toXML(data_format_node));

@@ -6,6 +6,7 @@
 #include "odkuni_assert.h"
 #include "odkuni_string_util.h"
 
+#include <algorithm>
 #include <cmath>
 #include <regex>
 
@@ -38,11 +39,6 @@ namespace framework
         auto prop = m_value;
         prop.setName(property_name);
         telegram.addProperty(prop);
-    }
-
-    odk::Property RawPropertyHolder::getProperty() const
-    {
-        return m_value;
     }
 
     EditableUnsignedProperty::EditableUnsignedProperty(const RawPropertyHolder& value)
@@ -439,6 +435,16 @@ namespace framework
         m_options.clear();
     }
 
+    void EditableScalarProperty::setOptions(const double* values, std::size_t num)
+    {
+        if (std::equal(m_options.begin(), m_options.end(), values, values + num))
+        {
+            return;
+        }
+        m_options.assign(values, values + num);
+        notifyChanged();
+    }
+
     void EditableScalarProperty::addStringOption(std::string_view text, double value)
     {
         m_string_options.emplace_back(text, value);
@@ -469,6 +475,15 @@ namespace framework
     std::string EditableFilePathProperty::getFilename() const
     {
         return m_filename;
+    }
+
+    std::filesystem::path EditableFilePathProperty::getFilePath() const
+    {
+#if defined(__cpp_char8_t)
+        return std::filesystem::path(std::u8string(m_filename.begin(), m_filename.end()));
+#else
+        return std::filesystem::u8path(m_filename);
+#endif
     }
 
     void EditableFilePathProperty::setFilename(const std::string& name)
@@ -696,10 +711,35 @@ namespace framework
     {
         m_change_listener = l;
     }
+
+    void PropertyBase::beginUpdate()
+    {
+        ODK_ASSERT_EQUAL(m_notify_state, 0);
+        m_notify_state = 1;
+    }
+
     void PropertyBase::notifyChanged()
     {
-        if (m_change_listener) m_change_listener->onChannelPropertyChanged(this);
+        if (m_notify_state >= 1) // delay/batch changed notifications
+        {
+            m_notify_state = 2; // call notifyChanged() on endUpdate
+        }
+        else if (m_change_listener)
+        {
+            m_change_listener->onChannelPropertyChanged(this);
+        }
     }
+
+    void PropertyBase::endUpdate()
+    {
+        ODK_ASSERT_GT(m_notify_state, 0);
+        if (m_notify_state == 2 && m_change_listener)
+        {
+            m_change_listener->onChannelPropertyChanged(this);
+        }
+        m_notify_state = 0;
+    }
+
     void PropertyBase::addBaseConstraints(odk::UpdateConfigTelegram::ChannelConfig& telegram, const std::string& property_name) const
     {
         if (!m_visibility.empty())
@@ -1032,6 +1072,50 @@ namespace framework
     bool StringListProperty::update(const Property& value)
     {
         m_value = value.getStringListValue();
+        return true;
+    }
+
+    PointListProperty::PointListProperty(const RawPropertyHolder& value)
+    {
+        if (value.getProperty().isValid())
+        {
+            update(value.getProperty());
+        }
+    }
+
+    PointListProperty::PointListProperty(odk::PointList value)
+        : m_value(std::move(value))
+    {
+    }
+
+    const odk::PointList& PointListProperty::getValue() const noexcept
+    {
+        return m_value;
+    }
+
+    void PointListProperty::setValue(const odk::PointList& value)
+    {
+        if (m_value != value)
+        {
+            m_value = value;
+            notifyChanged();
+        }
+    }
+
+    void PointListProperty::doAddToTelegram(UpdateConfigTelegram::ChannelConfig& telegram, const std::string& property_name) const
+    {
+        odk::Property property(property_name);
+        property.setValue(m_value);
+        telegram.addProperty(property);
+    }
+
+    bool PointListProperty::update(const Property& value)
+    {
+        if (value.getType() != odk::Property::POINT_LIST)
+        {
+            return false;
+        }
+        m_value = value.getPointListValue();
         return true;
     }
 
